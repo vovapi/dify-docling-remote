@@ -6,12 +6,14 @@
 
 ## Установка
 
-1. Разверните Docling Serve отдельно, подготовьте модели и языки OCR. Проверенная версия — **Serve 1.21.0**. См. [инструкцию сервера](https://github.com/docling-project/docling-serve) и проверенные [ограничения зависимостей](https://github.com/vovapi/dify-docling-remote/blob/v0.1.4/docs/serve-requirements.txt).
-2. Скачайте `docling-remote-0.1.4.difypkg` из [релиза v0.1.4](https://github.com/vovapi/dify-docling-remote/releases/tag/v0.1.4) и установите через Dify → Plugins → Install from local package, соблюдая политику администратора для частных плагинов.
+1. Разверните Docling Serve отдельно, подготовьте модели и языки OCR. Проверенная версия — **Serve 1.21.0**. См. [инструкцию сервера](https://github.com/docling-project/docling-serve) и проверенные [ограничения зависимостей](https://github.com/vovapi/dify-docling-remote/blob/v0.1.5/docs/serve-requirements.txt).
+2. Скачайте `docling-remote-0.1.5.difypkg` из [релиза v0.1.5](https://github.com/vovapi/dify-docling-remote/releases/tag/v0.1.5) и установите через Dify → Plugins → Install from local package, соблюдая политику администратора для частных плагинов.
 3. В настройках провайдера задайте **Docling Serve URL**, например `http://docling-serve:5001`, без `/v1`. При необходимости укажите API-ключ, соответствующий `DOCLING_SERVE_API_KEY` сервера.
 4. Выполните **Server health**, добавьте **Convert documents** в workflow и подключите загруженные файлы к входу Documents.
 
-Среда плагина — Python 3.12. В Docker `localhost` означает контейнер плагина: подключите Serve и plugin daemon к общей сети либо используйте шлюз хоста. [Пример Compose](https://github.com/vovapi/dify-docling-remote/blob/v0.1.4/compose.yaml) предоставлен без интеграционной проверки. Для доступа из Dify Cloud к частному серверу нужен отдельно настроенный сетевой маршрут. В недоверенных сетях используйте HTTPS.
+Если среда плагина не имеет доступа к Python-индексу, скачайте `docling-remote-0.1.5.offline.difypkg` из того же релиза. В него включены закреплённые зависимости для Linux amd64/arm64, Python 3.12 и glibc 2.28 или новее; установка не обращается к индексу. Конвертация по-прежнему выполняется через настроенный Docling Serve. Оба варианта имеют одинаковые имя и версию плагина.
+
+Среда плагина — Python 3.12. В Docker `localhost` означает контейнер плагина: подключите Serve и plugin daemon к общей сети либо используйте шлюз хоста. [Пример Compose](https://github.com/vovapi/dify-docling-remote/blob/v0.1.5/compose.yaml) предоставлен без интеграционной проверки. Для доступа из Dify Cloud к частному серверу нужен отдельно настроенный сетевой маршрут. В недоверенных сетях используйте HTTPS.
 
 ## Использование и ограничения
 
@@ -25,7 +27,7 @@
 
 Полные экспорты и встроенные изображения остаются в ZIP. Из inline JSON удаляются встроенные изображения; его размер ограничен 2 МиБ с учётом Unicode-экранирования. Для больших результатов сохраняется Markdown каждого файла, если он помещается. Иначе `inline_text_omitted` отмечает пропуск текста, а `full_result_in_zip` указывает путь в архиве. Общий текст ограничен 256 тысячами символов с явным уведомлением об обрезке. Следующие узлы анализа должны проверять эти признаки.
 
-[examples/workflow_texts.py](https://github.com/vovapi/dify-docling-remote/blob/v0.1.4/examples/workflow_texts.py) — адаптер для узла Code в Dify: свяжите `docling_json` и `docling_text` с выходами инструмента. Он возвращает `texts` и `files_count`, принимает непустые частичные результаты и отклоняет ошибки документов или пропущенный текст. При отсутствии структурированных результатов отклоняет обрезанный общий текст.
+[examples/workflow_texts.py](https://github.com/vovapi/dify-docling-remote/blob/v0.1.5/examples/workflow_texts.py) — адаптер для узла Code в Dify: свяжите `docling_json` и `docling_text` с выходами инструмента. Он возвращает `texts` и `files_count`, принимает непустые частичные результаты и отклоняет ошибки документов или пропущенный текст. При отсутствии структурированных результатов отклоняет обрезанный общий текст.
 
 ## Совместимость
 
@@ -40,6 +42,8 @@ uv run python scripts/package.py --cli /path/to/dify
 ```
 
 Нужны Python 3.12 и официальный Dify CLI. Сборка использует явный список разрешённых runtime-файлов и сохраняет пакет с `SHA256SUMS` в игнорируемый `dist/`. CI запускает тесты и сверяет `requirements.txt` с `uv.lock`; зависимости обновляйте вместе.
+
+Для установки без сети подготовьте полный набор wheels для Linux/Python 3.12 и выполните `uv run python scripts/package.py --cli /path/to/dify --offline-wheels /path/to/wheels`. SHA-256 каждого wheel должен совпадать с `uv.lock`. Будет создан отдельный `.offline.difypkg` с локальными wheels и отключённым доступом к индексам. Из временной сборки исключаются `pyproject.toml` и `uv.lock`, чтобы daemon устанавливал зависимости из `requirements.txt`; исходные метаданные и обычный пакет не меняются. Нужны wheels для всех архитектур, объявленных в manifest; перед распространением проверьте установку с пустым кэшем и отключённой сетью.
 
 Для необязательной проверки с реальным сервером задайте `DOCLING_TEST_URL`, `DOCLING_TEST_API_KEY` и выполните `uv run python -m scripts.integration`. Дополнительный `DOCLING_TEST_SCAN` задаёт путь к локальному скану с текстом `12345`. Ключи, документы, окружения и модели не должны попадать в Git.
 
